@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>သူနာပြုဖြစ်မယ့် ညီမလေးအတွက် လုပ်ငန်းစဉ်</title>
+    <style>
+        :root { --p-soft: #fff0f6; --p-main: #ff85c0; --p-dark: #eb2f96; --nurse: #4facfe; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--p-soft); padding: 15px; margin: 0; color: #333; }
+        .container { max-width: 450px; margin: auto; }
+        .header { background: white; padding: 20px; border-radius: 20px; text-align: center; border: 2px solid var(--p-main); margin-bottom: 15px; }
+        h2 { color: var(--p-dark); margin: 0; font-size: 20px; }
+        .date-box { font-size: 14px; color: #888; margin-top: 5px; font-weight: bold; }
+        
+        .section-title { font-size: 14px; color: white; background: var(--p-main); padding: 5px 15px; border-radius: 20px; display: inline-block; margin: 15px 0 10px; }
+        
+        .task-card { background: white; padding: 15px; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .task-row { display: flex; align-items: center; gap: 12px; }
+        input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--p-dark); cursor: pointer; }
+        .task-text { font-size: 16px; font-weight: 500; flex-grow: 1; }
+        .done-text { text-decoration: line-through; color: #bbb; }
+        
+        .note-input { width: 100%; border: none; border-bottom: 1px dashed #ddd; padding: 5px 0; font-size: 12px; color: #666; outline: none; margin-top: 8px; background: transparent; }
+        
+        .record-card { background: #fff; padding: 15px; border-radius: 15px; margin-top: 20px; border: 1px solid #ffd6e7; }
+        .record-item { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #eee; }
+        
+        .footer { text-align: center; font-size: 12px; color: #aaa; margin-top: 20px; padding-bottom: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>🩺 သူနာပြုဖြစ်မယ့် ညီမလေးအတွက် လုပ်ငန်းစဉ် 🌸</h2>
+        <div class="date-box" id="currentDate"></div>
+    </div>
+
+    <div class="section-title">🌅 မနက်ပိုင်း (၆:၀၀ အိပ်ရာထ)</div>
+    <div id="morning-tasks"></div>
+
+    <div class="section-title">🌇 ညနေပိုင်း (ကျောင်းပြန်လာချိန်)</div>
+    <div id="evening-tasks"></div>
+
+    <div class="record-card">
+        <h3 style="font-size: 14px; margin-top: 0; color: var(--p-dark);">📊 ပြီးခဲ့သော ရက်စွဲမှတ်တမ်းများ</h3>
+        <div id="log-container"></div>
+    </div>
+
+    <div class="footer">
+        အမှန်ခြစ်ထားတာတွေက နောက်တစ်နေ့မှာ <br> အလိုအလျောက် ပြန်စပေးမှာဖြစ်ပါတယ် 🌸
+    </div>
+</div>
+
+<script>
+    const morningList = ["အိပ်ရာသိမ်းခြင်း", "မျက်နှာသစ်၊ သွားတိုက်", "တံမြတ်စည်းလှည်းခြင်း", "ရေခပ်ခြင်း", "ဘုရားပန်းအိုးလဲခြင်း", "ထမင်းအိုးတည်ခြင်း"];
+    const eveningList = ["ရေခပ်ခြင်း", "ကိုယ်လက်သန့်ရှင်းရေး", "စာကျက်ခြင်း", "အတတ်ပညာတစ်ခုခုလေ့လာခြင်း", "မိသားစုနဲ့အချိန်ပေးခြင်း", "ဘုရားရှိခိုးပြီးအိပ်ခြင်း"];
+
+    function init() {
+        const today = new Date().toLocaleDateString();
+        document.getElementById('currentDate').innerText = "ယနေ့ရက်စွဲ - " + today;
+
+        // Reset if new day
+        if (localStorage.getItem('lastDate') !== today) {
+            saveToLog(localStorage.getItem('lastDate'), localStorage.getItem('tasks'));
+            localStorage.setItem('lastDate', today);
+            localStorage.setItem('tasks', JSON.stringify({}));
+            localStorage.setItem('notes', JSON.stringify({}));
+        }
+
+        renderTasks();
+        renderLog();
+    }
+
+    function renderTasks() {
+        const taskData = JSON.parse(localStorage.getItem('tasks')) || {};
+        const noteData = JSON.parse(localStorage.getItem('notes')) || {};
+
+        function buildList(list, containerId, prefix) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            list.forEach((task, index) => {
+                const id = prefix + index;
+                const isChecked = taskData[id] ? "checked" : "";
+                const isDone = taskData[id] ? "done-text" : "";
+                const note = noteData[id] || "";
+
+                container.innerHTML += `
+                    <div class="task-card">
+                        <div class="task-row">
+                            <input type="checkbox" id="${id}" ${isChecked} onchange="toggleTask('${id}')">
+                            <span class="task-text ${isDone}">${task}</span>
+                        </div>
+                        <input type="text" class="note-input" placeholder="မှတ်ချက်ရေးရန်..." id="n${id}" value="${note}" oninput="saveNote('${id}')">
+                    </div>
+                `;
+            });
+        }
+
+        buildList(morningList, 'morning-tasks', 'm');
+        buildList(eveningList, 'evening-tasks', 'e');
+    }
+
+    function toggleTask(id) {
+        const taskData = JSON.parse(localStorage.getItem('tasks')) || {};
+        taskData[id] = document.getElementById(id).checked;
+        localStorage.setItem('tasks', JSON.stringify(taskData));
+        renderTasks();
+    }
+
+    function saveNote(id) {
+        const noteData = JSON.parse(localStorage.getItem('notes')) || {};
+        noteData[id] = document.getElementById('n'+id).value;
+        localStorage.setItem('notes', JSON.stringify(noteData));
+    }
+
+    function saveToLog(date, tasksJson) {
+        if (!date || !tasksJson) return;
+        const tasks = JSON.parse(tasksJson);
+        const count = Object.values(tasks).filter(v => v === true).length;
+        const log = JSON.parse(localStorage.getItem('historyLog')) || [];
+        log.unshift({ date, count, total: morningList.length + eveningList.length });
+        localStorage.setItem('historyLog', JSON.stringify(log.slice(0, 7))); // သိမ်းမည့်ရက်အရေအတွက် (၇ ရက်)
+    }
+
+    function renderLog() {
+        const log = JSON.parse(localStorage.getItem('historyLog')) || [];
+        const container = document.getElementById('log-container');
+        container.innerHTML = log.length ? "" : "<small style='color:#ccc'>မှတ်တမ်းမရှိသေးပါ</small>";
+        log.forEach(item => {
+            container.innerHTML += `
+                <div class="record-item">
+                    <span>📅 ${item.date}</span>
+                    <span style="color:var(--p-dark)">${item.count}/${item.total} ပြီးမြောက်သည်</span>
+                </div>
+            `;
+        });
+    }
+
+    init();
+</script>
+
+</body>
+</html>
